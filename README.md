@@ -1,5 +1,5 @@
 
-# SubTrack — Subscription Leakage Detector
+# SubTrack - Subscription Leakage Detector
 
 SubTrack is a MERN-stack application that helps individuals track recurring subscriptions, monitor upcoming renewals, understand their subscription spending, and identify potential subscription leakage.
 
