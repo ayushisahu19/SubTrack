@@ -13,10 +13,24 @@ jest.mock('../src/models/Subscription', () => ({
 
 const app = express();
 app.use(express.json());
-app.use((req, res, next) => {
-  const uid = req.get('x-test-uid');
-  if (uid) req.user = { uid };
-  next();
+const verifyFirebaseIdToken = jest.fn();
+app.use(async (req, res, next) => {
+  const authorization = req.get('authorization');
+  const match =
+    typeof authorization === 'string' &&
+    authorization.match(/^Bearer ([^\s]+)$/i);
+
+  if (!match) {
+    return next();
+  }
+
+  try {
+    req.user = await verifyFirebaseIdToken(match[1]);
+  } catch (error) {
+    return next();
+  }
+
+  return next();
 });
 app.use('/api/subscriptions', subscriptionRoutes);
 
@@ -31,9 +45,20 @@ const subscription = {
   isTrial: false,
   status: 'active',
 };
+const bearerTokens = {
+  'test-token-user-1': { uid: 'user-1' },
+  'test-token-user-2': { uid: 'user-2' },
+};
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
+  verifyFirebaseIdToken.mockImplementation(async (token) => {
+    const claims = bearerTokens[token];
+    if (!claims) {
+      throw new Error('Invalid mocked Firebase ID token');
+    }
+    return claims;
+  });
 });
 
 describe('subscription API', () => {
@@ -50,7 +75,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .get('/api/subscriptions')
-      .set('x-test-uid', 'user-1');
+      .set('Authorization', 'Bearer test-token-user-1');
 
     expect(response.status).toBe(200);
     expect(response.body.subscriptions).toHaveLength(1);
@@ -62,7 +87,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .post('/api/subscriptions')
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({
         serviceName: ' Video ',
         category: 'Entertainment',
@@ -91,7 +116,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .post('/api/subscriptions')
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({
         serviceName: 'Trial',
         category: 'Entertainment',
@@ -110,7 +135,7 @@ describe('subscription API', () => {
   it('rejects invalid subscription data', async () => {
     const response = await request(app)
       .post('/api/subscriptions')
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({
         serviceName: ' ',
         category: 'Entertainment',
@@ -127,7 +152,7 @@ describe('subscription API', () => {
   it('rejects unknown fields and invalid route IDs', async () => {
     const unknownFieldResponse = await request(app)
       .post('/api/subscriptions')
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({
         serviceName: 'Video',
         category: 'Entertainment',
@@ -139,7 +164,7 @@ describe('subscription API', () => {
 
     const invalidIdResponse = await request(app)
       .get('/api/subscriptions/not-an-object-id')
-      .set('x-test-uid', 'user-1');
+      .set('Authorization', 'Bearer test-token-user-1');
 
     expect(unknownFieldResponse.status).toBe(400);
     expect(invalidIdResponse.status).toBe(400);
@@ -155,19 +180,44 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .patch(`/api/subscriptions/${subscription._id}`)
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({ serviceName: 'Updated' });
 
     expect(response.status).toBe(200);
+    expect(verifyFirebaseIdToken).toHaveBeenCalledWith('test-token-user-1');
     expect(Subscription.findOne).toHaveBeenCalledWith({
       _id: subscription._id,
       userId: 'user-1',
     });
     expect(Subscription.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: subscription._id, userId: 'user-1' },
+      { _id: subscription._id, userId: 'user-1', status: 'active' },
       { $set: expect.objectContaining({ serviceName: 'Updated' }) },
       { new: true, runValidators: true },
     );
+  });
+
+  it('does not update a subscription cancelled after the initial read', async () => {
+    Subscription.findOne
+      .mockResolvedValueOnce(subscription)
+      .mockResolvedValueOnce({ ...subscription, status: 'cancelled' });
+    Subscription.findOneAndUpdate.mockResolvedValue(null);
+
+    const response = await request(app)
+      .patch(`/api/subscriptions/${subscription._id}`)
+      .set('Authorization', 'Bearer test-token-user-1')
+      .send({ serviceName: 'Updated' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe('Cancelled subscriptions cannot be modified');
+    expect(Subscription.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: subscription._id, userId: 'user-1', status: 'active' },
+      { $set: expect.objectContaining({ serviceName: 'Updated' }) },
+      { new: true, runValidators: true },
+    );
+    expect(Subscription.findOne).toHaveBeenLastCalledWith({
+      _id: subscription._id,
+      userId: 'user-1',
+    });
   });
 
   it('returns a subscription by ID only within the authenticated user scope', async () => {
@@ -175,7 +225,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .get(`/api/subscriptions/${subscription._id}`)
-      .set('x-test-uid', 'user-1');
+      .set('Authorization', 'Bearer test-token-user-1');
 
     expect(response.status).toBe(200);
     expect(response.body.subscription._id).toBe(subscription._id);
@@ -186,7 +236,7 @@ describe('subscription API', () => {
   });
 
   it('cancels the authenticated user’s active subscription', async () => {
-    Subscription.findOne.mockResolvedValue(subscription);
+    Subscription.findOne.mockResolvedValueOnce(subscription);
     Subscription.findOneAndUpdate.mockResolvedValue({
       ...subscription,
       status: 'cancelled',
@@ -194,7 +244,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .patch(`/api/subscriptions/${subscription._id}/cancel`)
-      .set('x-test-uid', 'user-1');
+      .set('Authorization', 'Bearer test-token-user-1');
 
     expect(response.status).toBe(200);
     expect(response.body.subscription.status).toBe('cancelled');
@@ -210,7 +260,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .get(`/api/subscriptions/${subscription._id}`)
-      .set('x-test-uid', 'user-2');
+      .set('Authorization', 'Bearer test-token-user-2');
 
     expect(response.status).toBe(404);
     expect(Subscription.findOne).toHaveBeenCalledWith({
@@ -227,10 +277,29 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .patch(`/api/subscriptions/${subscription._id}/cancel`)
-      .set('x-test-uid', 'user-1');
+      .set('Authorization', 'Bearer test-token-user-1');
 
     expect(response.status).toBe(409);
     expect(Subscription.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns 409 when another cancellation wins the conditional update', async () => {
+    Subscription.findOne
+      .mockResolvedValueOnce(subscription)
+      .mockResolvedValueOnce({ ...subscription, status: 'cancelled' });
+    Subscription.findOneAndUpdate.mockResolvedValue(null);
+
+    const response = await request(app)
+      .patch(`/api/subscriptions/${subscription._id}/cancel`)
+      .set('Authorization', 'Bearer test-token-user-1');
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe('Subscription is already cancelled');
+    expect(Subscription.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: subscription._id, userId: 'user-1', status: 'active' },
+      { $set: { status: 'cancelled' } },
+      { new: true, runValidators: true },
+    );
   });
 
   it('returns 409 when modifying a cancelled subscription', async () => {
@@ -241,7 +310,7 @@ describe('subscription API', () => {
 
     const response = await request(app)
       .patch(`/api/subscriptions/${subscription._id}`)
-      .set('x-test-uid', 'user-1')
+      .set('Authorization', 'Bearer test-token-user-1')
       .send({ serviceName: 'Updated' });
 
     expect(response.status).toBe(409);

@@ -39,11 +39,22 @@ async function updateSubscription(userId, id, input) {
   };
   const validated = createSubscriptionSchema.parse(merged);
 
-  return Subscription.findOneAndUpdate(
-    { _id: id, userId },
+  const updated = await Subscription.findOneAndUpdate(
+    { _id: id, userId, status: 'active' },
     { $set: validated },
     { new: true, runValidators: true },
   );
+
+  if (updated) {
+    return updated;
+  }
+
+  const latest = await Subscription.findOne({ _id: id, userId });
+  if (latest && latest.status === 'cancelled') {
+    return { code: 'CANCELLED' };
+  }
+
+  return null;
 }
 
 async function cancelSubscription(userId, id) {
@@ -56,11 +67,22 @@ async function cancelSubscription(userId, id) {
     return { code: 'CANCELLED', subscription: current };
   }
 
-  return Subscription.findOneAndUpdate(
+  const cancelled = await Subscription.findOneAndUpdate(
     { _id: id, userId, status: 'active' },
     { $set: { status: 'cancelled' } },
     { new: true, runValidators: true },
   );
+
+  if (cancelled) {
+    return cancelled;
+  }
+
+  const latest = await Subscription.findOne({ _id: id, userId });
+  if (latest && latest.status === 'cancelled') {
+    return { code: 'CANCELLED', subscription: latest };
+  }
+
+  return null;
 }
 
 module.exports = {
