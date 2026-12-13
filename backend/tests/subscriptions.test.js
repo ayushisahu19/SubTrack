@@ -1,7 +1,12 @@
+
 const express = require('express');
 const request = require('supertest');
 const Subscription = require('../src/models/Subscription');
 const subscriptionRoutes = require('../src/routes/subscription.routes');
+
+jest.mock('../src/config/firebase-admin', () => ({
+  getFirebaseAuth: jest.fn(),
+}));
 
 jest.mock('../src/models/Subscription', () => ({
   find: jest.fn(),
@@ -11,27 +16,10 @@ jest.mock('../src/models/Subscription', () => ({
   findOneAndDelete: jest.fn(),
 }));
 
+const { getFirebaseAuth } = require('../src/config/firebase-admin');
+
 const app = express();
 app.use(express.json());
-const verifyFirebaseIdToken = jest.fn();
-app.use(async (req, res, next) => {
-  const authorization = req.get('authorization');
-  const match =
-    typeof authorization === 'string' &&
-    authorization.match(/^Bearer ([^\s]+)$/i);
-
-  if (!match) {
-    return next();
-  }
-
-  try {
-    req.user = await verifyFirebaseIdToken(match[1]);
-  } catch (error) {
-    return next();
-  }
-
-  return next();
-});
 app.use('/api/subscriptions', subscriptionRoutes);
 
 const subscription = {
@@ -45,19 +33,29 @@ const subscription = {
   isTrial: false,
   status: 'active',
 };
+
 const bearerTokens = {
   'test-token-user-1': { uid: 'user-1' },
   'test-token-user-2': { uid: 'user-2' },
 };
 
+const verifyFirebaseIdToken = jest.fn();
+
 beforeEach(() => {
   jest.resetAllMocks();
+
   verifyFirebaseIdToken.mockImplementation(async (token) => {
     const claims = bearerTokens[token];
+
     if (!claims) {
       throw new Error('Invalid mocked Firebase ID token');
     }
+
     return claims;
+  });
+
+  getFirebaseAuth.mockReturnValue({
+    verifyIdToken: verifyFirebaseIdToken,
   });
 });
 
@@ -79,6 +77,7 @@ describe('subscription API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.subscriptions).toHaveLength(1);
+    expect(verifyFirebaseIdToken).toHaveBeenCalledWith('test-token-user-1');
     expect(Subscription.find).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 
@@ -254,7 +253,7 @@ describe('subscription API', () => {
       { new: true, runValidators: true },
     );
   });
-  
+
   it('returns 404 for a missing or non-owned subscription', async () => {
     Subscription.findOne.mockResolvedValue(null);
 
