@@ -2,8 +2,8 @@ import { auth, firebaseConfigError } from '../firebase'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
-function createApiError(code, status, message) {
-  return Object.assign(new Error(message), { code, status })
+function createApiError(code, status, message, details = null) {
+  return Object.assign(new Error(message), { code, status, details })
 }
 
 async function readResponseBody(response) {
@@ -81,6 +81,7 @@ export async function apiRequest(path, options = {}) {
       'HTTP_ERROR',
       response.status,
       getErrorMessage(body, response.status),
+      body && typeof body === 'object' ? body.details || null : null,
     )
   }
 

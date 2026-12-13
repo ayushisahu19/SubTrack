@@ -1,13 +1,43 @@
+
 const { z } = require('zod');
+
+const lastBilledDateSchema = z
+  .string()
+  .refine(
+    (value) => {
+      // Accept YYYY-MM-DD date-only strings.
+      const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+      // Accept ISO datetime strings with timezone.
+      const dateTime = /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+
+      if (!dateOnly && !dateTime) return false;
+
+      const datePart = value.slice(0, 10);
+      const [year, month, day] = datePart.split('-').map(Number);
+
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+
+      if (
+        parsed.getUTCFullYear() !== year ||
+        parsed.getUTCMonth() !== month - 1 ||
+        parsed.getUTCDate() !== day
+      ) {
+        return false;
+      }
+
+      return !Number.isNaN(Date.parse(value));
+    },
+    { message: 'Invalid date. Use YYYY-MM-DD format.' },
+  )
+  .transform((value) => new Date(value));
 
 const subscriptionFields = {
   serviceName: z.string().trim().min(1).max(100),
   category: z.string().trim().min(1).max(50),
   amountPaise: z.number().int().nonnegative(),
   billingCycle: z.enum(['monthly', 'yearly']),
-  lastBilledDate: z
-    .union([z.iso.datetime({ offset: true }), z.iso.date()])
-    .transform((value) => new Date(value)),
+  lastBilledDate: lastBilledDateSchema,
   isTrial: z.boolean().optional(),
 };
 

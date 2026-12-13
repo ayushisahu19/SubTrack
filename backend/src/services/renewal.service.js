@@ -1,4 +1,7 @@
 
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
+const UPCOMING_WINDOW_IN_DAYS = 7;
+
 function getMonthlyRenewalDate(anchorDate, monthsToAdd) {
   const year = anchorDate.getUTCFullYear();
   const month = anchorDate.getUTCMonth() + monthsToAdd;
@@ -63,4 +66,49 @@ function calculateNextRenewal(lastBilledDate, billingCycle, now = new Date()) {
   return renewalDate;
 }
 
-module.exports = { calculateNextRenewal };
+function getUpcomingRenewals(subscriptions, now = new Date()) {
+  const currentDate = new Date(now);
+  if (Number.isNaN(currentDate.getTime())) {
+    throw new Error('Invalid date provided');
+  }
+
+  const currentTime = currentDate.getTime();
+  const windowEnd =
+    currentTime + UPCOMING_WINDOW_IN_DAYS * DAY_IN_MILLISECONDS;
+
+  return subscriptions
+    .map((subscription) => {
+      const data =
+        typeof subscription.toObject === 'function'
+          ? subscription.toObject()
+          : subscription;
+
+      if (data.status !== 'active') {
+        return null;
+      }
+
+      const nextRenewalDate = calculateNextRenewal(
+        data.lastBilledDate,
+        data.billingCycle,
+        currentDate,
+      );
+      const timeToRenewal = nextRenewalDate.getTime() - currentTime;
+
+      if (timeToRenewal < 0 || nextRenewalDate.getTime() > windowEnd) {
+        return null;
+      }
+
+      return {
+        ...data,
+        nextRenewalDate,
+        remainingDays: Math.ceil(timeToRenewal / DAY_IN_MILLISECONDS),
+      };
+    })
+    .filter(Boolean)
+    .sort(
+      (left, right) =>
+        left.nextRenewalDate.getTime() - right.nextRenewalDate.getTime(),
+    );
+}
+
+module.exports = { calculateNextRenewal, getUpcomingRenewals };
