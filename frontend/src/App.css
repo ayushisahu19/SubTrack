@@ -1227,3 +1227,44 @@
     flex-direction: column;
   }
 }
+
+.service-name-field {
+  position: relative;
+}
+
+.service-suggestions {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.service-suggestions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.service-suggestions li:hover,
+.service-suggestions li.active {
+  background: var(--surface-muted, #f1f3f5);
+}
+
+.service-suggestions small {
+  color: var(--text-secondary, #777);
+  font-size: 0.78rem;
+}

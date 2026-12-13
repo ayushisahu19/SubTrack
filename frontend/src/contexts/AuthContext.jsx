@@ -1,4 +1,6 @@
+
 import {
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -40,43 +42,54 @@ export function AuthProvider({ children }) {
     return unsubscribe
   }, [])
 
-  function ensureAuthConfigured() {
+  const ensureAuthConfigured = useCallback(() => {
     if (!auth) {
       throw new Error(firebaseConfigError)
     }
-  }
+  }, [])
 
-  async function register({ name, email, password }) {
+  const register = useCallback(async ({ name, email, password }) => {
     ensureAuthConfigured()
     setProfileWarning('')
+
     const credential = await createUserWithEmailAndPassword(
       auth,
       email,
       password,
     )
+
     if (name.trim()) {
       try {
-        await updateProfile(credential.user, { displayName: name.trim() })
+        await updateProfile(credential.user, {
+          displayName: name.trim(),
+        })
       } catch {
         setProfileWarning(
           'Your account was created, but your display name could not be updated.',
         )
       }
     }
-    return credential.user
-  }
 
-  async function login(email, password) {
+    return credential.user
+  }, [ensureAuthConfigured])
+
+  const login = useCallback(async (email, password) => {
     ensureAuthConfigured()
-    const credential = await signInWithEmailAndPassword(auth, email, password)
-    return credential.user
-  }
 
-  async function logout() {
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password,
+    )
+
+    return credential.user
+  }, [ensureAuthConfigured])
+
+  const logout = useCallback(async () => {
     ensureAuthConfigured()
     await signOut(auth)
     setProfileWarning('')
-  }
+  }, [ensureAuthConfigured])
 
   const value = useMemo(
     () => ({
@@ -89,8 +102,20 @@ export function AuthProvider({ children }) {
       login,
       logout,
     }),
-    [user, loading, authError, profileWarning],
+    [
+      user,
+      loading,
+      authError,
+      profileWarning,
+      register,
+      login,
+      logout,
+    ],
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
