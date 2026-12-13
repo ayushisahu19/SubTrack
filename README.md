@@ -1,5 +1,4 @@
-
-# SubTrack - Subscription Leakage Detector
+# SubTrack – Subscription Leakage Detector
 
 SubTrack is a MERN-stack application that helps individuals track recurring subscriptions, monitor upcoming renewals, understand their subscription spending, and identify potential subscription leakage.
 
@@ -76,7 +75,7 @@ SubTrack uses a client-server architecture.
           Authenticated User UID
                    |
                    v
-             API Routes
+              API Routes
                    |
                Controllers
                    |
@@ -255,21 +254,41 @@ All subscription endpoints require Firebase authentication.
 
 ## 8. Screenshots and Demonstration
 
-Screenshots will be added to the repository under:
+The following screenshots showcase SubTrack's main features and user interface.
 
-```text
-docs/screenshots/
-```
+### 1. Authentication – Registration
 
-Recommended screenshots:
+![Registration Page](docs/screenshots/1-AuthenticationRegistration.png)
 
-1. Login and registration page.
-2. Main subscription dashboard.
-3. Add-subscription form with autocomplete.
-4. Upcoming renewals.
-5. Subscription leakage insights.
+### 2. Authentication – Login
 
-**Demo:** Add a link to a recorded application walkthrough here when available.
+![Login Page](docs/screenshots/2-AuthenticationLogIn.png)
+
+### 3. Subscription Dashboard
+
+![Dashboard](docs/screenshots/3-Dashboard.png)
+
+### 4. Subscription Leakage Insights
+
+![Leakage Insights](docs/screenshots/4-LeakageInsights.png)
+
+### 5. Upcoming Renewals
+
+![Upcoming Renewals](docs/screenshots/5-UpcomingRenewals.png)
+
+### 6. Dashboard Overview
+
+![Dashboard Overview](docs/screenshots/6-Dashboard.png)
+
+### 7. Add Subscription
+
+![Add Subscription](docs/screenshots/7-AddingSubscription.png)
+
+### 8. Add Subscription with Autocomplete
+
+![Subscription Autocomplete](docs/screenshots/8-AddingSubscription2.png)
+
+**Demo:** A recorded application walkthrough is not currently available.
 
 ## 9. Testing and Quality Assurance
 
@@ -285,7 +304,7 @@ Recorded verification:
 
 Detailed test commands, results, manual verification checklist, and known limitations are documented in [`docs/TESTING.md`](docs/TESTING.md).
 
-## 10. AI Development Experience — Code0
+## 10. AI Development Experience – Code0
 
 Code0, the VS Code extension specified in the assessment, was used during development to assist with understanding, implementation, debugging, and refactoring.
 
